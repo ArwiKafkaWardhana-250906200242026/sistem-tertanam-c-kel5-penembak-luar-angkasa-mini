@@ -1,209 +1,275 @@
 /*
- * game.c -- SPACE SHOOTER DELUXE (Penembak Luar Angkasa Mini) untuk RV32 Game Kit
+ * game.c -- SPACE SHOOTER DELUXE 4BPP (Penembak Luar Angkasa Mini)
+ *           untuk RV32 Game Kit (FPGA Basys 3 & Laptop SDL2)
  *
- * Fitur Wajib (Bagian G & G.3):
+ * Kepatuhan Ketentuan Jobsheet (Bagian C.5, F Langkah 6, G & G.3):
+ *   - Hanya memakai API dari hal.h (tanpa printf, malloc, float, pustaka standar).
+ *   - Struktur 4 fungsi utama: game_init, game_input, game_update, game_draw.
+ *   - Sinkron 60 FPS menggunakan wait_vsync().
  *   - Kontrol keyboard: Panah Kiri/Kanan (atau A/D), Spasi (tembak),
  *     Enter (mulai/ulang), P (jeda), ESC (menu), Panah Atas/Bawah (pilih level).
- *   - Sinkron 60 FPS memakai wait_vsync().
- *   - Skor tampil di layar VGA dan 7-segment (score_show).
+ *   - Skor tampil di HUD layar VGA dan 7-segment Basys 3 (score_show).
  *   - 3 baris musuh (3x7 = 21 musuh) bergerak berbaris kiri-kanan & turun di tepi.
- *   - Maksimal 3 peluru pemain di layar (MAX_PBULLETS = 3), menghancurkan musuh.
+ *   - Maksimal 3 peluru pemain di layar (MAX_PBULLETS = 3).
  *   - Kondisi kalah (musuh mencapai baris pemain / nyawa habis) & menang
  *     (semua gelombang bersih), dapat diulang tanpa reset board.
+ *   - Rendering diferensial murni (tanpa fb_clear setiap frame) agar bebas kedip.
+ *   - Gerak halus fixed-point (x16, geser >> 4), minim operasi kali/bagi.
  *
- * Peningkatan Visual & Gameplay (Bagian G.3 & G.4):
- *   - Latar bintang parallax 2 lapis bergerak mulus tanpa merusak sprite/perisai.
- *   - Sprite 2 lapis warna (bodi + inti/kokpit) + animasi 2 frame untuk semua musuh.
- *   - Animasi api pendorong (thruster) pesawat pemain & efek kedip saat kebal.
- *   - Efek ledakan partikel multi-warna (kuning -> oranye -> merah) + popup skor.
- *   - Mystery UFO merah melintas di atas arena (bonus poin + jatuhkan Power-Up).
- *   - Sistem Power-Up jatuh:
- *       [T] TRIPLE SHOT : tembakan menyebar 3 arah sekaligus
- *       [R] RAPID FIRE  : jeda tembak super cepat
- *       [S] SHIELD FIX  : memperbaiki perisai yang rusak
- *       [H] +1 NYAWA    : tambah 1 nyawa (maks 4)
- *   - Sistem Combo (x1..x4) untuk tembakan beruntun yang cepat.
- *   - Musuh komandan berzirah (2 HP) di Gelombang 2 & 3 dengan efek kilat kena.
- *   - Layar Menu dengan judul berbayang 3D, bintang bergerak, preview musuh & UFO,
- *     serta teks berkedip; layar Jeda, Wave Clear, dan Game Over yang rapi.
- *   - Rendering diferensial murni (tanpa fb_clear per frame) & fixed-point x16.
+ * Fitur Visual Pixel Art Multi-Warna & Gameplay Bonus (Bagian G.3 & G.4):
+ *   - Renderer sprite 4-bit per piksel (palet 16 warna RGB332, 0 = transparan)
+ *     memakai fb_pixel() dengan total ukuran aset ~500 byte (hemat RAM).
+ *   - Pesawat pemain 14x12 multi-warna dengan animasi api pendorong.
+ *   - 3 jenis musuh multi-warna berbeda per baris (12x9) + Mystery UFO (14x7).
+ *   - Animasi ledakan pixel art multi-warna 2 frame (12x12) + popup skor melayang.
+ *   - Laser bercahaya (inti putih + pendar cyan untuk pemain; kuning + merah untuk musuh).
+ *   - Ikon hati merah multi-warna (8x7) untuk indikator nyawa di HUD.
+ *   - Latar bintang parallax warna-warni (putih, biru, ungu, kuning).
+ *   - 3 perisai/bunker yang dapat hancur bertahap & diperbaiki lewat Power-Up.
+ *   - 4 Power-Up jatuh ([T] Triple Shot, [R] Rapid Fire, [S] Shield Fix, [H] +1 Hati),
+ *     sistem Combo (X2/X3), dan Komandan Berzirah (2 HP) di Gelombang 2 & 3.
  */
 
 #include "hal.h"
 
-/* ---- Palet Warna Tambahan (RGB332: rrrgggbb) ---------------------------- */
-#define COL_STAR_FAR    RGB(64, 96, 128)    /* biru redup bintang jauh */
-#define COL_STAR_NEAR   RGB(192, 224, 255)  /* putih kebiruan bintang dekat */
-#define COL_HUD_LINE    RGB(32, 96, 192)    /* garis pemisah HUD */
-#define COL_SHADOW      RGB(64, 32, 128)    /* bayangan judul 3D */
-#define COL_DARKRED     RGB(128, 0, 0)
-#define COL_DARKGREEN   RGB(0, 128, 64)
-#define COL_GOLD        RGB(255, 192, 0)
-#define COL_PINK        RGB(255, 96, 192)
-#define COL_SKY         RGB(64, 192, 255)
+/* ---- Palet Warna 4-bit (16 Warna RGB332, Indeks 0 = Transparan) --------- */
+#define RGB332(r, g, b) ((uint8_t)(((r) & 0xE0) | (((g) & 0xE0) >> 3) | (((b) & 0xC0) >> 6)))
+
+static const uint8_t PALETTE[16] = {
+    0x00,                   /* 0: Transparan                    */
+    RGB332(255, 255, 255),  /* 1: Putih (kilau, inti laser)     */
+    RGB332(192, 192, 192),  /* 2: Abu terang (badan pesawat)    */
+    RGB332(96,  96,  96),   /* 3: Abu gelap (bayangan)          */
+    RGB332(255, 32,  32),   /* 4: Merah terang (sayap, hati)    */
+    RGB332(160, 0,   0),    /* 5: Merah gelap (shading)         */
+    RGB332(255, 128, 0),    /* 6: Oranye (api pendorong)        */
+    RGB332(255, 224, 0),    /* 7: Kuning (inti ledakan/laser)   */
+    RGB332(0,   224, 255),  /* 8: Cyan (kokpit, laser pemain)   */
+    RGB332(32,  96,  255),  /* 9: Biru (bintang, aksen)         */
+    RGB332(160, 64,  255),  /* A: Ungu (musuh 2, bintang)       */
+    RGB332(255, 64,  192),  /* B: Magenta (aksen musuh 2)       */
+    RGB332(32,  224, 64),   /* C: Hijau terang (musuh 1)        */
+    RGB332(0,   128, 32),   /* D: Hijau gelap (bayangan musuh1) */
+    RGB332(128, 224, 255),  /* E: Biru muda (kilau plasma)      */
+    RGB332(192, 64,  0)     /* F: Oranye gelap (tepi ledakan)   */
+};
+
+#define COL_HUD_LINE    RGB332(32, 96, 192)
+#define COL_SHADOW      RGB332(64, 32, 128)
+#define COL_DARKGREEN   RGB332(0, 128, 64)
+#define COL_GOLD        RGB332(255, 192, 0)
 
 /* ---- Konstanta Arena & Objek -------------------------------------------- */
 #define HUD_H           11
 #define PLAY_LEFT       4
 #define PLAY_RIGHT      156
-#define PLAY_TOP        14
 
-#define PLAYER_W        8
-#define PLAYER_H        6
-#define PLAYER_Y        106
-#define PLAYER_SPEED_FP 26      /* 1.625 px/frame (fixed-point x16) */
+#define PLAYER_W        14
+#define PLAYER_H        12
+#define PLAYER_Y        104
+#define PLAYER_SPEED_FP 26      /* 1.625 piksel/frame (fixed-point x16) */
 #define PLAYER_LIVES    3
 #define PLAYER_MAXLIVES 4
 
 #define ENEMY_ROWS      3
 #define ENEMY_COLS      7
 #define ENEMY_COUNT     (ENEMY_ROWS * ENEMY_COLS)
-#define ENEMY_W         8
-#define ENEMY_H         6
+#define ENEMY_W         12
+#define ENEMY_H         9
 #define ENEMY_SPACING_Y 12
 #define ENEMY_STEP_X    2
-#define ENEMY_DROP_Y    5
+#define ENEMY_DROP_Y    4
+
+#define UFO_W           14
+#define UFO_H           7
+#define UFO_Y           13
 
 #define MAX_PBULLETS    3       /* Sesuai petunjuk jobsheet: maks 3 peluru */
 #define MAX_EBULLETS    4
-#define BULLET_W        2
-#define BULLET_H        4
+#define PBULLET_W       3
+#define PBULLET_H       5
+#define EBULLET_W       3
+#define EBULLET_H       4
 
 #define SHIELD_COUNT    3
 #define SHIELD_COLS     6
 #define SHIELD_ROWS     3
-#define SHIELD_CELL     3
-#define SHIELD_Y        90
+#define SHIELD_CELL     3       /* total 18x9 piksel per perisai */
+#define SHIELD_Y        88
 
-#define MAX_STARS       22
-#define MAX_PARTICLES   24
+#define MAX_STARS       24
+#define MAX_BOOMS       6
 #define MAX_POPUPS      4
 #define MAX_POWERUPS    2
 #define MAX_WAVES       3
 
-#define UFO_W           8
-#define UFO_H           5
-#define UFO_Y           14
+/* ---- Aset Pixel Art Multi-Warna (4-bit per piksel, lebar genap) --------- */
 
-/* ---- Sprite 1-bit per piksel (lebar 8) ---------------------------------- */
-
-/* Pesawat Pemain: bodi + kokpit terpisah untuk efek 2 warna */
-static const uint8_t spr_player_body[PLAYER_H] = {
-    0x18, /* ...##... */
-    0x18, /* ...##... */
-    0x3C, /* ..####.. */
-    0x66, /* .##..##. */
-    0xFF, /* ######## */
-    0xA5  /* #.#..#.# */
-};
-static const uint8_t spr_player_cockpit[PLAYER_H] = {
-    0x00,
-    0x00,
-    0x00,
-    0x18, /* ...##... */
-    0x18, /* ...##... */
-    0x00
+/* Pesawat Pemain: 14x12 (7 byte/baris = 84 byte) */
+static const uint8_t SPR_PLAYER[84] = {
+    0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x01, 0x11, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x02, 0x82, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x28, 0xE8, 0x20, 0x00, 0x00,
+    0x00, 0x04, 0x28, 0x88, 0x24, 0x00, 0x00,
+    0x00, 0x44, 0x12, 0x12, 0x14, 0x40, 0x00,
+    0x04, 0x42, 0x11, 0x21, 0x12, 0x44, 0x00,
+    0x45, 0x22, 0x22, 0x32, 0x22, 0x25, 0x40,
+    0x55, 0x33, 0x43, 0x33, 0x43, 0x35, 0x50,
+    0x50, 0x00, 0x67, 0x07, 0x60, 0x00, 0x50,
+    0x00, 0x00, 0x06, 0x06, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x0F, 0x0F, 0x00, 0x00, 0x00
 };
 
-/* Mini ikon nyawa di HUD (5x4) */
-static const uint8_t spr_life[4] = {
-    0x20, /* ..#..... */
-    0x70, /* .###.... */
-    0xF8, /* #####... */
-    0xA8  /* #.#.#... */
+/* Musuh Baris 0 (Interceptor Merah-Oranye, 30 poin): 12x9 (54 byte) */
+static const uint8_t SPR_ENEMY_0[54] = {
+    0x00, 0x00, 0x44, 0x44, 0x00, 0x00,
+    0x00, 0x04, 0x67, 0x76, 0x40, 0x00,
+    0x04, 0x44, 0x66, 0x66, 0x44, 0x40,
+    0x45, 0x44, 0x44, 0x44, 0x44, 0x54,
+    0x55, 0x54, 0x55, 0x55, 0x45, 0x55,
+    0x50, 0x05, 0x05, 0x50, 0x50, 0x05,
+    0x00, 0x05, 0x00, 0x00, 0x50, 0x00,
+    0x00, 0x50, 0x00, 0x00, 0x05, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
-/* Baris 0: Komandan UFO (2 frame animasi + inti) */
-static const uint8_t spr_e0_f0[ENEMY_H] = {
-    0x3C, /* ..####.. */
-    0x7E, /* .######. */
-    0xDB, /* ##.##.## */
-    0xFF, /* ######## */
-    0x24, /* ..#..#.. */
-    0x42  /* .#....#. */
-};
-static const uint8_t spr_e0_f1[ENEMY_H] = {
-    0x3C, /* ..####.. */
-    0x7E, /* .######. */
-    0xDB, /* ##.##.## */
-    0xFF, /* ######## */
-    0x5A, /* .#.##.#. */
-    0x81  /* #......# */
-};
-static const uint8_t spr_e0_core[ENEMY_H] = {
-    0x00, 0x00, 0x24, 0x00, 0x00, 0x00
+/* Musuh Baris 1 (Pesawat Ungu-Magenta, 20 poin): 12x9 (54 byte) */
+static const uint8_t SPR_ENEMY_1[54] = {
+    0x00, 0x00, 0xBB, 0xBB, 0x00, 0x00,
+    0x00, 0x0A, 0xBB, 0xBB, 0xA0, 0x00,
+    0x00, 0xAA, 0xA1, 0x1A, 0xAA, 0x00,
+    0x0A, 0xAA, 0x77, 0x77, 0xAA, 0xA0,
+    0xAA, 0xBA, 0xAA, 0xAA, 0xAB, 0xA0,
+    0xA0, 0xAA, 0xBB, 0xBB, 0xAA, 0x00,
+    0xA0, 0x0A, 0x00, 0x00, 0xA0, 0x00,
+    0x00, 0xA0, 0xA0, 0x0A, 0x0A, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
-/* Baris 1: Kepiting Luar Angkasa (2 frame animasi + inti) */
-static const uint8_t spr_e1_f0[ENEMY_H] = {
-    0x42, /* .#....#. */
-    0x24, /* ..#..#.. */
-    0x7E, /* .######. */
-    0xDB, /* ##.##.## */
-    0xFF, /* ######## */
-    0x81  /* #......# */
-};
-static const uint8_t spr_e1_f1[ENEMY_H] = {
-    0x24, /* ..#..#.. */
-    0x5A, /* .#.##.#. */
-    0xFF, /* ######## */
-    0xDB, /* ##.##.## */
-    0x7E, /* .######. */
-    0x42  /* .#....#. */
-};
-static const uint8_t spr_e1_core[ENEMY_H] = {
-    0x00, 0x00, 0x00, 0x24, 0x00, 0x00
+/* Musuh Baris 2 (Alien Hijau-Cyan, 10 poin): 12x9 (54 byte) */
+static const uint8_t SPR_ENEMY_2[54] = {
+    0x00, 0xC0, 0x00, 0x00, 0xC0, 0x00,
+    0x00, 0x0C, 0xCC, 0xCC, 0x00, 0x00,
+    0x00, 0xCC, 0xCC, 0xCC, 0xC0, 0x00,
+    0x0C, 0xC8, 0x1C, 0xC8, 0x1C, 0x00,
+    0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xC0,
+    0xCD, 0xDD, 0xDD, 0xDD, 0xDD, 0xC0,
+    0xC0, 0xD0, 0x0D, 0xD0, 0x0D, 0xC0,
+    0x00, 0x0D, 0x00, 0x00, 0xD0, 0x00,
+    0x00, 0xD0, 0x00, 0x00, 0x0D, 0x00
 };
 
-/* Baris 2: Gurita Mini (2 frame animasi + inti) */
-static const uint8_t spr_e2_f0[ENEMY_H] = {
-    0x18, /* ...##... */
-    0x3C, /* ..####.. */
-    0x7E, /* .######. */
-    0x5A, /* .#.##.#. */
-    0x3C, /* ..####.. */
-    0x66  /* .##..##. */
-};
-static const uint8_t spr_e2_f1[ENEMY_H] = {
-    0x18, /* ...##... */
-    0x3C, /* ..####.. */
-    0x7E, /* .######. */
-    0x5A, /* .#.##.#. */
-    0x3C, /* ..####.. */
-    0x99  /* #..##..# */
-};
-static const uint8_t spr_e2_core[ENEMY_H] = {
-    0x00, 0x00, 0x00, 0x24, 0x00, 0x00
+/* Mystery Bonus UFO: 14x7 (7 byte/baris = 49 byte) */
+static const uint8_t SPR_UFO[49] = {
+    0x00, 0x00, 0x08, 0xE8, 0x00, 0x00, 0x00,
+    0x00, 0x04, 0x8E, 0xE8, 0x40, 0x00, 0x00,
+    0x00, 0x44, 0x44, 0x44, 0x44, 0x00, 0x00,
+    0x04, 0x47, 0x44, 0x74, 0x47, 0x40, 0x00,
+    0x45, 0x55, 0x55, 0x55, 0x55, 0x54, 0x00,
+    0x00, 0x56, 0x00, 0x50, 0x06, 0x50, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
-/* Mystery Bonus UFO (8x5) */
-static const uint8_t spr_ufo_body[UFO_H] = {
-    0x18, /* ...##... */
-    0x7E, /* .######. */
-    0xFF, /* ######## */
-    0xDB, /* ##.##.## */
-    0x24  /* ..#..#.. */
-};
-static const uint8_t spr_ufo_lights[UFO_H] = {
-    0x00, 0x00, 0x5A, 0x00, 0x00
+/* Ledakan Frame 1 (Kecil & Terang): 12x12 (72 byte) */
+static const uint8_t SPR_BOOM_1[72] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x06, 0x00, 0x00, 0x00,
+    0x00, 0x0F, 0x07, 0x60, 0xF0, 0x00,
+    0x00, 0x06, 0x71, 0x76, 0x00, 0x00,
+    0x00, 0x67, 0x11, 0x17, 0x60, 0x00,
+    0x0F, 0x71, 0x11, 0x11, 0x7F, 0x00,
+    0x00, 0x67, 0x11, 0x17, 0x60, 0x00,
+    0x00, 0x06, 0x71, 0x76, 0x00, 0x00,
+    0x00, 0x0F, 0x67, 0x0F, 0x00, 0x00,
+    0x00, 0x00, 0x06, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
-static const uint8_t *const enemy_spr[ENEMY_ROWS][2] = {
-    { spr_e0_f0, spr_e0_f1 },
-    { spr_e1_f0, spr_e1_f1 },
-    { spr_e2_f0, spr_e2_f1 }
+/* Ledakan Frame 2 (Menyebar): 12x12 (72 byte) */
+static const uint8_t SPR_BOOM_2[72] = {
+    0x0F, 0x00, 0x06, 0x00, 0x00, 0xF0,
+    0x00, 0x60, 0x00, 0x06, 0x00, 0x00,
+    0x00, 0x07, 0xF0, 0xF7, 0x00, 0x00,
+    0xF0, 0x06, 0x00, 0x06, 0x00, 0xF0,
+    0x06, 0x00, 0x07, 0x00, 0x06, 0x00,
+    0x00, 0xF0, 0x70, 0x70, 0xF0, 0x00,
+    0x06, 0x00, 0x07, 0x00, 0x06, 0x00,
+    0xF0, 0x06, 0x00, 0x06, 0x00, 0xF0,
+    0x00, 0x07, 0xF0, 0xF7, 0x00, 0x00,
+    0x00, 0x60, 0x00, 0x06, 0x00, 0x00,
+    0x0F, 0x00, 0x06, 0x00, 0x00, 0xF0,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
-static const uint8_t *const enemy_core[ENEMY_ROWS] = {
-    spr_e0_core, spr_e1_core, spr_e2_core
+
+/* Ikon Hati HUD: 8x7 (4 byte/baris = 28 byte) */
+static const uint8_t SPR_HEART[28] = {
+    0x04, 0x40, 0x04, 0x40,
+    0x41, 0x44, 0x44, 0x44,
+    0x41, 0x44, 0x44, 0x45,
+    0x44, 0x44, 0x44, 0x55,
+    0x04, 0x44, 0x44, 0x50,
+    0x00, 0x44, 0x45, 0x00,
+    0x00, 0x04, 0x50, 0x00
 };
-static const uint8_t enemy_col[ENEMY_ROWS] = {
-    COLOR_MAGENTA, COLOR_CYAN, COLOR_GREEN
+
+static const uint8_t *const enemy_sprites[ENEMY_ROWS] = {
+    SPR_ENEMY_0, SPR_ENEMY_1, SPR_ENEMY_2
 };
-static const uint8_t enemy_core_col[ENEMY_ROWS] = {
-    COLOR_YELLOW, COLOR_WHITE, COL_GOLD
+static const uint8_t enemy_popup_col[ENEMY_ROWS] = {
+    COLOR_ORANGE, COLOR_MAGENTA, COLOR_GREEN
 };
-static const int enemy_pts[ENEMY_ROWS] = { 30, 20, 10 };
+static const int enemy_points[ENEMY_ROWS] = { 30, 20, 10 };
 static const int shield_x_pos[SHIELD_COUNT] = { 26, 71, 116 };
+
+/* ---- Renderer Sprite 4-bit (Hanya Memanggil fb_pixel dari hal.h) -------- */
+static void draw_sprite_4bpp(int x, int y, int w, int h, const uint8_t *data, uint8_t tint)
+{
+    int bytes_per_row = w >> 1;
+    const uint8_t *row_ptr = data;
+    for (int row = 0; row < h; row++) {
+        int py = y + row;
+        if (py >= 0 && py < SCREEN_H) {
+            for (int col = 0; col < bytes_per_row; col++) {
+                uint8_t packed = row_ptr[col];
+                uint8_t p1 = packed >> 4;
+                uint8_t p2 = packed & 0x0F;
+                int px = x + (col << 1);
+
+                if (p1 && px >= 0 && px < SCREEN_W) {
+                    fb_pixel(px, py, tint ? tint : PALETTE[p1]);
+                }
+                if (p2 && (px + 1) >= 0 && (px + 1) < SCREEN_W) {
+                    fb_pixel(px + 1, py, tint ? tint : PALETTE[p2]);
+                }
+            }
+        }
+        row_ptr += bytes_per_row;
+    }
+}
+
+static void draw_player_laser(int x, int y, uint8_t glow_col)
+{
+    for (int dy = 0; dy < PBULLET_H; dy++) {
+        int py = y + dy;
+        if (py < HUD_H || py >= SCREEN_H - 1) continue;
+        if (x >= 0 && x < SCREEN_W)         fb_pixel(x, py, glow_col);
+        if (x + 1 >= 0 && x + 1 < SCREEN_W) fb_pixel(x + 1, py, PALETTE[1]);
+        if (x + 2 >= 0 && x + 2 < SCREEN_W) fb_pixel(x + 2, py, glow_col);
+    }
+}
+
+static void draw_enemy_laser(int x, int y)
+{
+    for (int dy = 0; dy < EBULLET_H; dy++) {
+        int py = y + dy;
+        if (py < HUD_H || py >= SCREEN_H - 1) continue;
+        if (x >= 0 && x < SCREEN_W)         fb_pixel(x, py, PALETTE[4]);
+        if (x + 1 >= 0 && x + 1 < SCREEN_W) fb_pixel(x + 1, py, PALETTE[7]);
+        if (x + 2 >= 0 && x + 2 < SCREEN_W) fb_pixel(x + 2, py, PALETTE[4]);
+    }
+}
 
 /* ---- Struktur Data & State Machine -------------------------------------- */
 typedef enum {
@@ -226,22 +292,20 @@ typedef struct {
     uint8_t alive;
     uint8_t type;       /* 0..2 sesuai baris */
     uint8_t hp;         /* 1 atau 2 (komandan berzirah di wave >= 2) */
-    uint8_t flash;      /* kilat putih saat kena tapi belum hancur */
+    uint8_t flash;      /* kilat putih saat zirah retak */
 } enemy_t;
 
 typedef struct {
     int x_fp, y_fp;
     int vx_fp, vy_fp;
     uint8_t active;
-    uint8_t color;
+    uint8_t glow_col;
 } bullet_t;
 
 typedef struct {
-    int x_fp, y_fp;
-    int vx_fp, vy_fp;
-    uint8_t life;
-    uint8_t color;
-} particle_t;
+    int x, y;
+    uint8_t timer;      /* >4: SPR_BOOM_1, 1..4: SPR_BOOM_2, 0: mati */
+} boom_t;
 
 typedef struct {
     int x, y;
@@ -297,20 +361,19 @@ typedef struct {
     enemy_t enemies[ENEMY_COUNT];
     int enemies_alive;
     int enemy_dir;
-    int enemy_anim;
     int enemy_move_timer;
     int enemy_fire_timer;
 
-    /* Bonus UFO */
+    /* Mystery Bonus UFO */
     ufo_t ufo;
 
-    /* Peluru, partikel, popup, power-up, bintang */
-    bullet_t   pbullets[MAX_PBULLETS];
-    bullet_t   ebullets[MAX_EBULLETS];
-    particle_t particles[MAX_PARTICLES];
-    popup_t    popups[MAX_POPUPS];
-    powerup_t  powerups[MAX_POWERUPS];
-    star_t     stars[MAX_STARS];
+    /* Peluru, ledakan pixel art, popup, power-up, bintang */
+    bullet_t  pbullets[MAX_PBULLETS];
+    bullet_t  ebullets[MAX_EBULLETS];
+    boom_t    booms[MAX_BOOMS];
+    popup_t   popups[MAX_POPUPS];
+    powerup_t powerups[MAX_POWERUPS];
+    star_t    stars[MAX_STARS];
 
     /* Perisai: HP 0 (hancur), 1 (retak), 2 (utuh) */
     uint8_t shields[SHIELD_COUNT][SHIELD_ROWS][SHIELD_COLS];
@@ -326,17 +389,13 @@ static int aabb_overlap(int ax, int ay, int aw, int ah,
 
 static void init_stars(game_t *g)
 {
+    static const uint8_t star_pal[4] = { 1, 9, 10, 7 }; /* Putih, Biru, Ungu, Kuning */
     for (int i = 0; i < MAX_STARS; i++) {
         uint16_t r = rand16();
         g->stars[i].x = 2 + (int)(r % (SCREEN_W - 4));
         g->stars[i].y_fp = (int)((HUD_H + 2 + ((r >> 8) % (SCREEN_H - HUD_H - 4))) << 4);
-        if (i & 1) {
-            g->stars[i].vy_fp = 6;      /* bintang dekat: lebih cepat */
-            g->stars[i].color = COL_STAR_NEAR;
-        } else {
-            g->stars[i].vy_fp = 3;      /* bintang jauh: lambat */
-            g->stars[i].color = COL_STAR_FAR;
-        }
+        g->stars[i].vy_fp = (i & 1) ? 7 : 3; /* 2 lapis kecepatan parallax */
+        g->stars[i].color = PALETTE[star_pal[i & 3]];
     }
 }
 
@@ -351,21 +410,18 @@ static void update_stars(game_t *g, int min_y)
     }
 }
 
-static void spawn_explosion(game_t *g, int cx, int cy, uint8_t main_col, int count)
+static void spawn_boom(game_t *g, int x, int y)
 {
-    static const int8_t vx_tbl[8] = { 18, -18,  12, -12,  22, -22,   6,  -6 };
-    static const int8_t vy_tbl[8] = { -14, -14,  14,  14,   2,   2, -20,  18 };
-    int spawned = 0;
-    for (int i = 0; i < MAX_PARTICLES && spawned < count; i++) {
-        if (g->particles[i].life == 0) {
-            int k = (spawned + (int)(rand16() & 7)) & 7;
-            g->particles[i].x_fp = cx << 4;
-            g->particles[i].y_fp = cy << 4;
-            g->particles[i].vx_fp = vx_tbl[k];
-            g->particles[i].vy_fp = vy_tbl[k];
-            g->particles[i].life = (uint8_t)(10 + (rand16() & 7));
-            g->particles[i].color = (spawned & 1) ? COLOR_YELLOW : main_col;
-            spawned++;
+    for (int i = 0; i < MAX_BOOMS; i++) {
+        if (g->booms[i].timer == 0) {
+            if (x < 1) x = 1;
+            if (x > SCREEN_W - 13) x = SCREEN_W - 13;
+            if (y < HUD_H + 1) y = HUD_H + 1;
+            if (y > SCREEN_H - 13) y = SCREEN_H - 13;
+            g->booms[i].x = x;
+            g->booms[i].y = y;
+            g->booms[i].timer = 10; /* 5 frame BOOM_1 + 5 frame BOOM_2 */
+            return;
         }
     }
 }
@@ -379,7 +435,7 @@ static void spawn_popup(game_t *g, int x, int y, int val, uint8_t col)
             g->popups[i].x = x;
             g->popups[i].y = y;
             g->popups[i].val = val;
-            g->popups[i].life = 28;
+            g->popups[i].life = 26;
             g->popups[i].color = col;
             return;
         }
@@ -393,11 +449,8 @@ static void spawn_powerup(game_t *g, int x, int y, int force_kind)
             g->powerups[i].x = x;
             g->powerups[i].y_fp = y << 4;
             g->powerups[i].active = 1;
-            if (force_kind >= 0) {
-                g->powerups[i].kind = (uint8_t)force_kind;
-            } else {
-                g->powerups[i].kind = (uint8_t)(rand16() & 3);
-            }
+            g->powerups[i].kind = (force_kind >= 0) ? (uint8_t)force_kind
+                                                    : (uint8_t)(rand16() & 3);
             return;
         }
     }
@@ -434,19 +487,17 @@ static void init_wave(game_t *g, int wave)
     g->wave = wave;
     g->enemies_alive = ENEMY_COUNT;
     g->enemy_dir = 1;
-    g->enemy_anim = 0;
     g->enemy_move_timer = 0;
     g->enemy_fire_timer = 45;
 
-    int start_y = PLAY_TOP + 8 + ((wave - 1) << 1);
+    int start_y = 22 + ((wave - 1) << 1);
     int idx = 0;
     for (int r = 0; r < ENEMY_ROWS; r++) {
         for (int c = 0; c < ENEMY_COLS; c++) {
-            g->enemies[idx].x     = 24 + (c << 4);
+            g->enemies[idx].x     = 22 + (c << 4);
             g->enemies[idx].y     = start_y + r * ENEMY_SPACING_Y;
             g->enemies[idx].alive = 1;
             g->enemies[idx].type  = (uint8_t)r;
-            /* Komandan baris atas berzirah (2 HP) mulai gelombang 2 */
             g->enemies[idx].hp    = (r == 0 && wave >= 2) ? 2 : 1;
             g->enemies[idx].flash = 0;
             idx++;
@@ -456,11 +507,11 @@ static void init_wave(game_t *g, int wave)
     g->ufo.active = 0;
     g->ufo.spawn_timer = 260 + (int)(rand16() & 127);
 
-    for (int i = 0; i < MAX_PBULLETS; i++)  g->pbullets[i].active = 0;
-    for (int i = 0; i < MAX_EBULLETS; i++)  g->ebullets[i].active = 0;
-    for (int i = 0; i < MAX_PARTICLES; i++) g->particles[i].life = 0;
-    for (int i = 0; i < MAX_POPUPS; i++)    g->popups[i].life = 0;
-    for (int i = 0; i < MAX_POWERUPS; i++)  g->powerups[i].active = 0;
+    for (int i = 0; i < MAX_PBULLETS; i++) g->pbullets[i].active = 0;
+    for (int i = 0; i < MAX_EBULLETS; i++) g->ebullets[i].active = 0;
+    for (int i = 0; i < MAX_BOOMS; i++)    g->booms[i].timer = 0;
+    for (int i = 0; i < MAX_POPUPS; i++)   g->popups[i].life = 0;
+    for (int i = 0; i < MAX_POWERUPS; i++) g->powerups[i].active = 0;
     g->fire_cd = 10;
 }
 
@@ -518,21 +569,20 @@ static int hit_shield(game_t *g, int bx, int by, int bw, int bh)
 
 static void spawn_player_bullet(game_t *g)
 {
-    int px = (g->player_x_fp >> 4) + 3;
+    int px = (g->player_x_fp >> 4) + 5;
     int cd = (g->rapid_timer > 0) ? 5 : 10;
 
     if (g->triple_timer > 0) {
-        /* Gunakan slot yang tersedia (maks 3 peluru) untuk tembakan menyebar */
         static const int8_t spread_vx[3] = { -8, 0, 8 };
         int fired = 0;
         for (int i = 0; i < MAX_PBULLETS && fired < 3; i++) {
             if (!g->pbullets[i].active) {
                 g->pbullets[i].x_fp = px << 4;
-                g->pbullets[i].y_fp = (PLAYER_Y - BULLET_H) << 4;
+                g->pbullets[i].y_fp = (PLAYER_Y - PBULLET_H) << 4;
                 g->pbullets[i].vx_fp = spread_vx[fired];
                 g->pbullets[i].vy_fp = -46;
                 g->pbullets[i].active = 1;
-                g->pbullets[i].color = COLOR_CYAN;
+                g->pbullets[i].glow_col = PALETTE[14]; /* Biru muda plasma */
                 fired++;
             }
         }
@@ -543,11 +593,11 @@ static void spawn_player_bullet(game_t *g)
     for (int i = 0; i < MAX_PBULLETS; i++) {
         if (!g->pbullets[i].active) {
             g->pbullets[i].x_fp = px << 4;
-            g->pbullets[i].y_fp = (PLAYER_Y - BULLET_H) << 4;
+            g->pbullets[i].y_fp = (PLAYER_Y - PBULLET_H) << 4;
             g->pbullets[i].vx_fp = 0;
             g->pbullets[i].vy_fp = -46;
             g->pbullets[i].active = 1;
-            g->pbullets[i].color = (g->rapid_timer > 0) ? COLOR_ORANGE : COLOR_YELLOW;
+            g->pbullets[i].glow_col = (g->rapid_timer > 0) ? PALETTE[6] : PALETTE[8];
             g->fire_cd = cd;
             return;
         }
@@ -572,12 +622,12 @@ static void spawn_enemy_bullet(game_t *g)
         for (int r = ENEMY_ROWS - 1; r >= 0; r--) {
             int idx = r * ENEMY_COLS + col;
             if (g->enemies[idx].alive) {
-                g->ebullets[slot].x_fp = (g->enemies[idx].x + 3) << 4;
+                g->ebullets[slot].x_fp = (g->enemies[idx].x + 5) << 4;
                 g->ebullets[slot].y_fp = (g->enemies[idx].y + ENEMY_H) << 4;
                 g->ebullets[slot].vx_fp = 0;
                 g->ebullets[slot].vy_fp = 18 + (g->wave << 2) + (g->difficulty << 2);
                 g->ebullets[slot].active = 1;
-                g->ebullets[slot].color = (r == 0) ? COL_PINK : COLOR_RED;
+                g->ebullets[slot].glow_col = PALETTE[4];
                 return;
             }
         }
@@ -586,13 +636,9 @@ static void spawn_enemy_bullet(game_t *g)
 
 static void add_score(game_t *g, int base_pts, int x, int y, uint8_t col)
 {
-    int mult = 1;
-    if (g->combo >= 6) mult = 3;
-    else if (g->combo >= 3) mult = 2;
-
     int pts = base_pts;
-    if (mult == 2) pts = base_pts << 1;
-    else if (mult == 3) pts = (base_pts << 1) + base_pts;
+    if (g->combo >= 6)      pts = (base_pts << 1) + base_pts; /* x3 */
+    else if (g->combo >= 3) pts = base_pts << 1;              /* x2 */
 
     g->score += pts;
     if (g->score > g->hi_score) g->hi_score = g->score;
@@ -704,14 +750,9 @@ static void game_update(game_t *g)
 
     int px = g->player_x_fp >> 4;
 
-    /* 1. Perbarui partikel ledakan & popup skor */
-    for (int i = 0; i < MAX_PARTICLES; i++) {
-        if (g->particles[i].life == 0) continue;
-        g->particles[i].x_fp += g->particles[i].vx_fp;
-        g->particles[i].y_fp += g->particles[i].vy_fp;
-        g->particles[i].life--;
-        if (g->particles[i].life == 6) g->particles[i].color = COLOR_ORANGE;
-        else if (g->particles[i].life == 3) g->particles[i].color = COLOR_RED;
+    /* 1. Perbarui animasi ledakan pixel art & popup skor */
+    for (int i = 0; i < MAX_BOOMS; i++) {
+        if (g->booms[i].timer > 0) g->booms[i].timer--;
     }
     for (int i = 0; i < MAX_POPUPS; i++) {
         if (g->popups[i].life > 0) {
@@ -749,16 +790,16 @@ static void game_update(game_t *g)
         if (!g->powerups[i].active) continue;
         g->powerups[i].y_fp += 10;
         int py = g->powerups[i].y_fp >> 4;
-        if (py >= SCREEN_H - 6) {
+        if (py >= SCREEN_H - 7) {
             g->powerups[i].active = 0;
             continue;
         }
-        if (aabb_overlap(g->powerups[i].x, py, 6, 6,
+        if (aabb_overlap(g->powerups[i].x, py, 6, 7,
                          px, PLAYER_Y, PLAYER_W, PLAYER_H)) {
             uint8_t k = g->powerups[i].kind;
             g->powerups[i].active = 0;
             g->border_flash = 8;
-            g->border_col = COLOR_CYAN;
+            g->border_col = PALETTE[8];
             if (k == PWR_TRIPLE) {
                 g->triple_timer = 360;
             } else if (k == PWR_RAPID) {
@@ -780,19 +821,18 @@ static void game_update(game_t *g)
         int bx = g->pbullets[i].x_fp >> 4;
         int by = g->pbullets[i].y_fp >> 4;
 
-        if (by <= HUD_H + 1 || bx < PLAY_LEFT || bx + BULLET_W > PLAY_RIGHT) {
+        if (by <= HUD_H + 1 || bx < PLAY_LEFT || bx + PBULLET_W > PLAY_RIGHT) {
             g->pbullets[i].active = 0;
             continue;
         }
-        if (hit_shield(g, bx, by, BULLET_W, BULLET_H)) {
+        if (hit_shield(g, bx, by, PBULLET_W, PBULLET_H)) {
             g->pbullets[i].active = 0;
-            spawn_explosion(g, bx, by, COLOR_GREEN, 3);
             continue;
         }
 
         /* Tabrakan dengan Mystery UFO */
         if (g->ufo.active &&
-            aabb_overlap(bx, by, BULLET_W, BULLET_H,
+            aabb_overlap(bx, by, PBULLET_W, PBULLET_H,
                          g->ufo.x_fp >> 4, UFO_Y, UFO_W, UFO_H)) {
             int ux = g->ufo.x_fp >> 4;
             g->ufo.active = 0;
@@ -801,34 +841,31 @@ static void game_update(game_t *g)
             g->combo++;
             g->combo_timer = 120;
             add_score(g, 100, ux, UFO_Y + 2, COL_GOLD);
-            spawn_explosion(g, ux + 4, UFO_Y + 2, COLOR_RED, 8);
-            spawn_powerup(g, ux + 1, UFO_Y + 5, -1);
+            spawn_boom(g, ux + 1, UFO_Y - 2);
+            spawn_powerup(g, ux + 4, UFO_Y + 6, -1);
             continue;
         }
 
         /* Tabrakan dengan musuh formasi */
         for (int e = 0; e < ENEMY_COUNT; e++) {
             if (!g->enemies[e].alive) continue;
-            if (aabb_overlap(bx, by, BULLET_W, BULLET_H,
+            if (aabb_overlap(bx, by, PBULLET_W, PBULLET_H,
                              g->enemies[e].x, g->enemies[e].y, ENEMY_W, ENEMY_H)) {
                 g->pbullets[i].active = 0;
                 if (g->enemies[e].hp > 1) {
                     g->enemies[e].hp--;
                     g->enemies[e].flash = 6;
-                    spawn_explosion(g, bx, by, COLOR_WHITE, 4);
                 } else {
                     g->enemies[e].alive = 0;
                     g->enemies_alive--;
                     g->combo++;
                     g->combo_timer = 110;
-                    add_score(g, enemy_pts[g->enemies[e].type],
+                    add_score(g, enemy_points[g->enemies[e].type],
                               g->enemies[e].x, g->enemies[e].y,
-                              enemy_col[g->enemies[e].type]);
-                    spawn_explosion(g, g->enemies[e].x + 4, g->enemies[e].y + 3,
-                                    enemy_col[g->enemies[e].type], 6);
-                    /* Peluang 1/8 menjatuhkan Power-Up */
+                              enemy_popup_col[g->enemies[e].type]);
+                    spawn_boom(g, g->enemies[e].x, g->enemies[e].y - 1);
                     if ((rand16() & 7) == 0) {
-                        spawn_powerup(g, g->enemies[e].x + 1, g->enemies[e].y + 4, -1);
+                        spawn_powerup(g, g->enemies[e].x + 3, g->enemies[e].y + 4, -1);
                     }
                 }
                 break;
@@ -855,17 +892,16 @@ static void game_update(game_t *g)
         int bx = g->ebullets[i].x_fp >> 4;
         int by = g->ebullets[i].y_fp >> 4;
 
-        if (by + BULLET_H >= SCREEN_H - 1) {
+        if (by + EBULLET_H >= SCREEN_H - 1) {
             g->ebullets[i].active = 0;
             continue;
         }
-        if (hit_shield(g, bx, by, BULLET_W, BULLET_H)) {
+        if (hit_shield(g, bx, by, EBULLET_W, EBULLET_H)) {
             g->ebullets[i].active = 0;
-            spawn_explosion(g, bx, by, COLOR_ORANGE, 3);
             continue;
         }
         if (g->invuln_timer == 0 &&
-            aabb_overlap(bx, by, BULLET_W, BULLET_H,
+            aabb_overlap(bx, by, EBULLET_W, EBULLET_H,
                          px, PLAYER_Y, PLAYER_W, PLAYER_H)) {
             g->ebullets[i].active = 0;
             g->lives--;
@@ -873,8 +909,8 @@ static void game_update(game_t *g)
             g->combo_timer = 0;
             g->invuln_timer = 75;
             g->border_flash = 12;
-            g->border_col = COLOR_RED;
-            spawn_explosion(g, px + 4, PLAYER_Y + 3, COLOR_RED, 8);
+            g->border_col = PALETTE[4];
+            spawn_boom(g, px + 1, PLAYER_Y);
             if (g->lives <= 0) {
                 g->win = 0;
                 g->state = ST_GAMEOVER;
@@ -894,16 +930,14 @@ static void game_update(game_t *g)
         g->enemy_fire_timer = base_cd + (int)(rand16() & 31);
     }
 
-    /* Kurangi timer kilat musuh berzirah */
     for (int e = 0; e < ENEMY_COUNT; e++) {
         if (g->enemies[e].flash > 0) g->enemies[e].flash--;
     }
 
-    /* 7. Gerakan formasi musuh kiri-kanan + animasi 2 frame */
+    /* 7. Gerakan formasi musuh kiri-kanan dan turun saat menyentuh tepi */
     g->enemy_move_timer++;
     if (g->enemy_move_timer >= calc_enemy_interval(g)) {
         g->enemy_move_timer = 0;
-        g->enemy_anim ^= 1;
 
         int hit_edge = 0;
         for (int e = 0; e < ENEMY_COUNT; e++) {
@@ -938,7 +972,7 @@ static void game_update(game_t *g)
     }
 }
 
-/* ---- Renderer Diferensial Canggih (Tanpa fb_clear per frame) ------------ */
+/* ---- Renderer Diferensial (Tanpa fb_clear per frame) -------------------- */
 typedef struct {
     int screen_ver;
     int last_diff;
@@ -957,8 +991,8 @@ typedef struct {
     int ex[ENEMY_COUNT];
     int ey[ENEMY_COUNT];
     uint8_t ealive[ENEMY_COUNT];
-    uint8_t eanim[ENEMY_COUNT];
     uint8_t eflash[ENEMY_COUNT];
+    uint8_t ehp[ENEMY_COUNT];
 
     int ux;
     uint8_t uact;
@@ -969,8 +1003,8 @@ typedef struct {
     int ebx[MAX_EBULLETS], eby[MAX_EBULLETS];
     uint8_t ebact[MAX_EBULLETS];
 
-    int partx[MAX_PARTICLES], party[MAX_PARTICLES];
-    uint8_t partact[MAX_PARTICLES], partcol[MAX_PARTICLES];
+    int boomx[MAX_BOOMS], boomy[MAX_BOOMS];
+    uint8_t boomframe[MAX_BOOMS];
 
     int popx[MAX_POPUPS], popy[MAX_POPUPS];
     uint8_t popact[MAX_POPUPS];
@@ -1019,10 +1053,10 @@ static void draw_stars_diff(const game_t *g, render_t *r)
 static void draw_menu_difficulty(int diff)
 {
     static const char *const labels[3] = { "MUDAH", "NORMAL", "SULIT" };
-    fb_rect(38, 73, 84, 24, COLOR_BLACK);
-    fb_frame(38, 73, 84, 24, COLOR_DARKGRAY);
+    fb_rect(38, 74, 84, 24, COLOR_BLACK);
+    fb_frame(38, 74, 84, 24, COLOR_DARKGRAY);
     for (int i = 0; i < 3; i++) {
-        int y = 76 + i * 7;
+        int y = 77 + i * 7;
         uint8_t col = (i == diff) ? COLOR_YELLOW : COLOR_GRAY;
         if (i == diff) {
             fb_text(44, y, ">", COLOR_CYAN);
@@ -1042,36 +1076,37 @@ static void draw_hud_values(const game_t *g, render_t *r)
 
     int cm = (g->combo >= 6) ? 3 : (g->combo >= 3) ? 2 : 1;
     if (cm != r->combo_mult) {
-        fb_rect(48, 2, 14, 6, COLOR_BLACK);
-        if (cm == 2) fb_text(48, 2, "X2", COLOR_CYAN);
-        else if (cm == 3) fb_text(48, 2, "X3", COLOR_MAGENTA);
+        fb_rect(47, 2, 12, 6, COLOR_BLACK);
+        if (cm == 2) fb_text(47, 2, "X2", COLOR_CYAN);
+        else if (cm == 3) fb_text(47, 2, "X3", COLOR_MAGENTA);
         r->combo_mult = cm;
     }
 
     if (g->wave != r->wave) {
-        fb_rect(76, 2, 8, 6, COLOR_BLACK);
-        fb_number(76, 2, g->wave, COL_SKY);
+        fb_rect(70, 2, 8, 6, COLOR_BLACK);
+        fb_number(70, 2, g->wave, PALETTE[14]);
         r->wave = g->wave;
     }
 
     /* Bar indikator power-up aktif (T/R) */
     int pwr_t = (g->triple_timer > g->rapid_timer) ? g->triple_timer : g->rapid_timer;
-    int bar = pwr_t >> 4; /* 0..22 piksel */
-    if (bar > 20) bar = 20;
+    int bar = pwr_t >> 4;
+    if (bar > 18) bar = 18;
     if (bar != r->pwr_bar) {
-        fb_rect(88, 2, 26, 6, COLOR_BLACK);
+        fb_rect(82, 2, 26, 6, COLOR_BLACK);
         if (bar > 0) {
             uint8_t col = (g->triple_timer >= g->rapid_timer) ? COLOR_CYAN : COLOR_ORANGE;
-            fb_text(88, 2, (g->triple_timer >= g->rapid_timer) ? "T" : "R", col);
-            fb_rect(93, 3, bar, 3, col);
+            fb_text(82, 2, (g->triple_timer >= g->rapid_timer) ? "T" : "R", col);
+            fb_rect(87, 3, bar, 3, col);
         }
         r->pwr_bar = bar;
     }
 
+    /* Ikon hati merah multi-warna (8x7) di pojok kanan atas */
     if (g->lives != r->lives) {
-        fb_rect(126, 2, 32, 6, COLOR_BLACK);
+        fb_rect(120, 1, 39, 8, COLOR_BLACK);
         for (int i = 0; i < g->lives; i++) {
-            fb_sprite(127 + i * 8, 3, spr_life, 5, 4, COLOR_GREEN);
+            draw_sprite_4bpp(150 - (i * 10), 1, 8, 7, SPR_HEART, 0);
         }
         r->lives = g->lives;
     }
@@ -1084,29 +1119,25 @@ static void draw_static_screen(const game_t *g, render_t *r)
 
     if (g->state == ST_MENU) {
         fb_frame(1, 1, SCREEN_W - 2, SCREEN_H - 2, COL_HUD_LINE);
-        draw_title_shadow(6, "SPACE", COLOR_CYAN, COL_SHADOW, 2);
-        draw_title_shadow(19, "SHOOTER", COLOR_YELLOW, COL_DARKRED, 2);
+        draw_title_shadow(5, "SPACE", COLOR_CYAN, COL_SHADOW, 2);
+        draw_title_shadow(18, "SHOOTER", COLOR_YELLOW, PALETTE[5], 2);
 
-        /* Showcase musuh + bonus UFO */
-        fb_sprite(12, 36, spr_e0_f0, ENEMY_W, ENEMY_H, COLOR_MAGENTA);
-        fb_sprite(12, 36, spr_e0_core, ENEMY_W, ENEMY_H, COLOR_YELLOW);
-        fb_text(22, 37, "30", COLOR_WHITE);
+        /* Showcase 3 musuh multi-warna + Mystery UFO */
+        draw_sprite_4bpp(10, 34, ENEMY_W, ENEMY_H, SPR_ENEMY_0, 0);
+        fb_text(23, 36, "30", COLOR_WHITE);
 
-        fb_sprite(46, 36, spr_e1_f0, ENEMY_W, ENEMY_H, COLOR_CYAN);
-        fb_sprite(46, 36, spr_e1_core, ENEMY_W, ENEMY_H, COLOR_WHITE);
-        fb_text(56, 37, "20", COLOR_WHITE);
+        draw_sprite_4bpp(44, 34, ENEMY_W, ENEMY_H, SPR_ENEMY_1, 0);
+        fb_text(57, 36, "20", COLOR_WHITE);
 
-        fb_sprite(80, 36, spr_e2_f0, ENEMY_W, ENEMY_H, COLOR_GREEN);
-        fb_sprite(80, 36, spr_e2_core, ENEMY_W, ENEMY_H, COL_GOLD);
-        fb_text(90, 37, "10", COLOR_WHITE);
+        draw_sprite_4bpp(78, 34, ENEMY_W, ENEMY_H, SPR_ENEMY_2, 0);
+        fb_text(91, 36, "10", COLOR_WHITE);
 
-        fb_sprite(114, 37, spr_ufo_body, UFO_W, UFO_H, COLOR_RED);
-        fb_sprite(114, 37, spr_ufo_lights, UFO_W, UFO_H, COLOR_YELLOW);
-        fb_text(124, 37, "100", COL_GOLD);
+        draw_sprite_4bpp(110, 35, UFO_W, UFO_H, SPR_UFO, 0);
+        fb_text(126, 36, "100", COL_GOLD);
 
         /* Petunjuk singkat & info power-up */
         draw_centered(49, "KIRI/KANAN:GERAK  SPASI:TEMBAK", COLOR_GRAY, 1);
-        draw_centered(57, "T:TRIPLE  R:RAPID  S:PERISAI", COL_SKY, 1);
+        draw_centered(57, "T:TRIPLE  R:RAPID  S:PERISAI", PALETTE[14], 1);
         draw_centered(65, "ATAS/BAWAH:LEVEL  P:JEDA", COLOR_GRAY, 1);
 
         draw_menu_difficulty(g->difficulty);
@@ -1133,7 +1164,7 @@ static void draw_static_screen(const game_t *g, render_t *r)
         fb_frame(14, 24, 132, 72, COLOR_GREEN);
         fb_frame(16, 26, 128, 68, COL_DARKGREEN);
         draw_title_shadow(34, "GELOMBANG", COLOR_GREEN, COL_DARKGREEN, 1);
-        draw_title_shadow(43, "BERSIH!", COLOR_YELLOW, COL_DARKRED, 2);
+        draw_title_shadow(43, "BERSIH!", COLOR_YELLOW, PALETTE[5], 2);
         fb_text(44, 61, "SKOR:", COLOR_WHITE);
         fb_number(70, 61, g->score, COLOR_YELLOW);
         draw_centered(72, "KOMANDAN BERZIRAH MENANTI!", COLOR_CYAN, 1);
@@ -1143,7 +1174,7 @@ static void draw_static_screen(const game_t *g, render_t *r)
 
     if (g->state == ST_GAMEOVER) {
         uint8_t col = g->win ? COLOR_GREEN : COLOR_RED;
-        uint8_t sh  = g->win ? COL_DARKGREEN : COL_DARKRED;
+        uint8_t sh  = g->win ? COL_DARKGREEN : PALETTE[5];
         fb_frame(12, 18, 136, 84, col);
         fb_frame(14, 20, 132, 80, COLOR_DARKGRAY);
         draw_title_shadow(28, g->win ? "MENANG!" : "GAME OVER", col, sh, 2);
@@ -1159,10 +1190,9 @@ static void draw_static_screen(const game_t *g, render_t *r)
         return;
     }
 
-    /* ST_PLAY: HUD statis + reset semua cache */
+    /* ST_PLAY: HUD statis + reset cache */
     fb_text(3, 2, "SKOR", COLOR_WHITE);
-    fb_text(66, 2, "W:", COLOR_WHITE);
-    fb_text(116, 2, "HP", COLOR_WHITE);
+    fb_text(61, 2, "W:", COLOR_WHITE);
     fb_rect(0, HUD_H - 1, SCREEN_W, 1, COL_HUD_LINE);
     fb_rect(0, SCREEN_H - 1, SCREEN_W, 1, COL_HUD_LINE);
 
@@ -1181,14 +1211,14 @@ static void draw_static_screen(const game_t *g, render_t *r)
         r->ealive[i] = 0;
         r->ex[i] = -1;
         r->ey[i] = -1;
-        r->eanim[i] = 0xFF;
         r->eflash[i] = 0;
+        r->ehp[i] = 0;
     }
-    for (int i = 0; i < MAX_PBULLETS; i++)  r->pbact[i] = 0;
-    for (int i = 0; i < MAX_EBULLETS; i++)  r->ebact[i] = 0;
-    for (int i = 0; i < MAX_PARTICLES; i++) r->partact[i] = 0;
-    for (int i = 0; i < MAX_POPUPS; i++)    r->popact[i] = 0;
-    for (int i = 0; i < MAX_POWERUPS; i++)  r->pwract[i] = 0;
+    for (int i = 0; i < MAX_PBULLETS; i++) r->pbact[i] = 0;
+    for (int i = 0; i < MAX_EBULLETS; i++) r->ebact[i] = 0;
+    for (int i = 0; i < MAX_BOOMS; i++)    r->boomframe[i] = 0;
+    for (int i = 0; i < MAX_POPUPS; i++)   r->popact[i] = 0;
+    for (int i = 0; i < MAX_POWERUPS; i++) r->pwract[i] = 0;
     for (int s = 0; s < SHIELD_COUNT; s++)
         for (int rr = 0; rr < SHIELD_ROWS; rr++)
             for (int c = 0; c < SHIELD_COLS; c++)
@@ -1201,7 +1231,7 @@ static void game_draw(const game_t *g)
     static int last_seg_score = -1;
     static uint16_t last_led = 0xFFFF;
 
-    /* 7-segment: skor 4 digit desimal */
+    /* 7-segment: 4 digit desimal skor */
     if (g->score != last_seg_score) {
         int s = g->score;
         if (s > 9999) s = 9999;
@@ -1209,7 +1239,7 @@ static void game_draw(const game_t *g)
         last_seg_score = g->score;
     }
 
-    /* LED Basys 3: LED0..3 = nyawa, LED4..6 = wave, LED8..10 = status power-up/combo */
+    /* LED Basys 3: LED0..3 = nyawa, LED4..6 = wave, LED8..10 = power-up/combo */
     uint16_t led = (uint16_t)(((1u << g->lives) - 1u) |
                               (((1u << g->wave) - 1u) << 4));
     if (g->triple_timer > 0) led |= (1u << 8);
@@ -1220,7 +1250,7 @@ static void game_draw(const game_t *g)
         last_led = led;
     }
 
-    /* Ganti layar bila state berubah */
+    /* Ganti layar saat state berubah */
     if (r.screen_ver != g->screen_ver) {
         r.screen_ver = g->screen_ver;
         draw_static_screen(g, &r);
@@ -1234,8 +1264,8 @@ static void game_draw(const game_t *g)
         }
         int blink = (int)((frame_count() >> 4) & 1);
         if (blink != r.last_blink) {
-            fb_rect(22, 101, 116, 7, COLOR_BLACK);
-            if (blink) draw_centered(101, "TEKAN ENTER UNTUK MULAI", COLOR_WHITE, 1);
+            fb_rect(22, 102, 116, 7, COLOR_BLACK);
+            if (blink) draw_centered(102, "TEKAN ENTER UNTUK MULAI", COLOR_WHITE, 1);
             r.last_blink = blink;
         }
         return;
@@ -1243,7 +1273,7 @@ static void game_draw(const game_t *g)
 
     if (g->state != ST_PLAY) return;
 
-    /* 0. Efek kilat garis batas saat kena / dapat power-up */
+    /* 0. Efek kilat garis batas arena */
     uint8_t bcol = (g->border_flash > 0) ? g->border_col : COL_HUD_LINE;
     if (bcol != r.border_col) {
         fb_rect(0, HUD_H - 1, SCREEN_W, 1, bcol);
@@ -1254,18 +1284,18 @@ static void game_draw(const game_t *g)
     /* 1. Bintang latar parallax */
     draw_stars_diff(g, &r);
 
-    /* 2. HUD */
+    /* 2. HUD (skor, combo, wave, bar power-up, ikon hati multi-warna) */
     draw_hud_values(g, &r);
 
-    /* 3. Perisai */
+    /* 3. Perisai/bunker */
     for (int s = 0; s < SHIELD_COUNT; s++) {
         int sx = shield_x_pos[s];
         for (int rr = 0; rr < SHIELD_ROWS; rr++) {
             for (int c = 0; c < SHIELD_COLS; c++) {
                 uint8_t hp = g->shields[s][rr][c];
                 if (hp != r.shields[s][rr][c]) {
-                    uint8_t col = (hp == 2) ? COLOR_GREEN :
-                                  (hp == 1) ? COLOR_ORANGE : COLOR_BLACK;
+                    uint8_t col = (hp == 2) ? PALETTE[12] :
+                                  (hp == 1) ? PALETTE[6]  : COLOR_BLACK;
                     fb_rect(sx + c * SHIELD_CELL, SHIELD_Y + rr * SHIELD_CELL,
                             SHIELD_CELL, SHIELD_CELL, col);
                     r.shields[s][rr][c] = hp;
@@ -1274,51 +1304,49 @@ static void game_draw(const game_t *g)
         }
     }
 
-    /* 4. Mystery UFO */
+    /* 4. Mystery UFO multi-warna (14x7) */
     int ux = g->ufo.x_fp >> 4;
     if (r.uact && (!g->ufo.active || ux != r.ux)) {
         fb_rect(r.ux, UFO_Y, UFO_W, UFO_H, COLOR_BLACK);
     }
     if (g->ufo.active) {
-        fb_sprite(ux, UFO_Y, spr_ufo_body, UFO_W, UFO_H, COLOR_RED);
-        uint8_t lcol = ((frame_count() >> 2) & 1) ? COLOR_YELLOW : COLOR_WHITE;
-        fb_sprite(ux, UFO_Y, spr_ufo_lights, UFO_W, UFO_H, lcol);
+        draw_sprite_4bpp(ux, UFO_Y, UFO_W, UFO_H, SPR_UFO, 0);
         r.ux = ux;
     }
     r.uact = g->ufo.active;
 
-    /* 5. Musuh formasi (2 lapis warna + animasi 2 frame + efek kilat zirah) */
+    /* 5. Musuh formasi 4bpp (12x9) */
     for (int i = 0; i < ENEMY_COUNT; i++) {
         const enemy_t *e = &g->enemies[i];
         uint8_t fl = (e->flash > 0) ? 1 : 0;
         int changed = (e->alive != r.ealive[i]) ||
                       (e->alive && (e->x != r.ex[i] || e->y != r.ey[i] ||
-                                    (uint8_t)g->enemy_anim != r.eanim[i] ||
-                                    fl != r.eflash[i]));
+                                    fl != r.eflash[i] || e->hp != r.ehp[i]));
         if (changed) {
             if (r.ealive[i]) {
                 fb_rect(r.ex[i], r.ey[i], ENEMY_W, ENEMY_H, COLOR_BLACK);
             }
             if (e->alive) {
-                uint8_t b_col = fl ? COLOR_WHITE :
-                                (e->hp > 1 ? COL_GOLD : enemy_col[e->type]);
-                uint8_t c_col = fl ? COLOR_YELLOW : enemy_core_col[e->type];
-                fb_sprite(e->x, e->y, enemy_spr[e->type][g->enemy_anim],
-                          ENEMY_W, ENEMY_H, b_col);
-                fb_sprite(e->x, e->y, enemy_core[e->type],
-                          ENEMY_W, ENEMY_H, c_col);
+                /* Kilat putih saat zirah kena, tint emas tipis jika berzirah 2 HP */
+                uint8_t tint = fl ? COLOR_WHITE : 0;
+                draw_sprite_4bpp(e->x, e->y, ENEMY_W, ENEMY_H,
+                                 enemy_sprites[e->type], tint);
+                if (e->hp > 1 && !fl) {
+                    /* Tanda zirah emas kecil di atas komandan */
+                    fb_rect(e->x + 3, e->y, 6, 1, COL_GOLD);
+                }
                 r.ex[i] = e->x;
                 r.ey[i] = e->y;
-                r.eanim[i] = (uint8_t)g->enemy_anim;
                 r.eflash[i] = fl;
+                r.ehp[i] = e->hp;
             }
             r.ealive[i] = e->alive;
         }
     }
 
-    /* 6. Power-Up kapsul */
+    /* 6. Kapsul Power-Up */
     static const char *const pwr_ch[4] = { "T", "R", "S", "H" };
-    static const uint8_t pwr_col[4] = { COLOR_CYAN, COLOR_ORANGE, COLOR_GREEN, COL_PINK };
+    static const uint8_t pwr_col[4] = { COLOR_CYAN, COLOR_ORANGE, COLOR_GREEN, COLOR_RED };
     for (int i = 0; i < MAX_POWERUPS; i++) {
         if (r.pwract[i]) {
             fb_rect(r.pwrx[i], r.pwry[i], 6, 7, COLOR_BLACK);
@@ -1334,56 +1362,54 @@ static void game_draw(const game_t *g)
         r.pwract[i] = g->powerups[i].active;
     }
 
-    /* 7. Peluru pemain */
+    /* 7. Laser pemain bercahaya */
     for (int i = 0; i < MAX_PBULLETS; i++) {
         if (r.pbact[i]) {
-            fb_rect(r.pbx[i], r.pby[i], BULLET_W, BULLET_H, COLOR_BLACK);
+            fb_rect(r.pbx[i], r.pby[i], PBULLET_W, PBULLET_H, COLOR_BLACK);
         }
         if (g->pbullets[i].active) {
             int nx = g->pbullets[i].x_fp >> 4;
             int ny = g->pbullets[i].y_fp >> 4;
-            fb_rect(nx, ny, BULLET_W, BULLET_H, g->pbullets[i].color);
-            fb_pixel(nx, ny, COLOR_WHITE);
+            draw_player_laser(nx, ny, g->pbullets[i].glow_col);
             r.pbx[i] = nx;
             r.pby[i] = ny;
         }
         r.pbact[i] = g->pbullets[i].active;
     }
 
-    /* 8. Peluru musuh */
+    /* 8. Laser musuh bercahaya */
     for (int i = 0; i < MAX_EBULLETS; i++) {
         if (r.ebact[i]) {
-            fb_rect(r.ebx[i], r.eby[i], BULLET_W, BULLET_H, COLOR_BLACK);
+            fb_rect(r.ebx[i], r.eby[i], EBULLET_W, EBULLET_H, COLOR_BLACK);
         }
         if (g->ebullets[i].active) {
             int nx = g->ebullets[i].x_fp >> 4;
             int ny = g->ebullets[i].y_fp >> 4;
-            fb_rect(nx, ny, BULLET_W, BULLET_H, g->ebullets[i].color);
+            draw_enemy_laser(nx, ny);
             r.ebx[i] = nx;
             r.eby[i] = ny;
         }
         r.ebact[i] = g->ebullets[i].active;
     }
 
-    /* 9. Partikel ledakan (hanya menggambar di piksel kosong agar aman) */
-    for (int i = 0; i < MAX_PARTICLES; i++) {
-        if (r.partact[i]) {
-            if (fb_get(r.partx[i], r.party[i]) == r.partcol[i]) {
-                fb_pixel(r.partx[i], r.party[i], COLOR_BLACK);
+    /* 9. Ledakan Pixel Art Multi-Warna (12x12, 2 frame) */
+    for (int i = 0; i < MAX_BOOMS; i++) {
+        uint8_t nf = (g->booms[i].timer > 5) ? 1 :
+                     (g->booms[i].timer > 0) ? 2 : 0;
+        if (nf != r.boomframe[i]) {
+            if (r.boomframe[i] != 0) {
+                fb_rect(r.boomx[i], r.boomy[i], 12, 12, COLOR_BLACK);
             }
-        }
-        if (g->particles[i].life > 0) {
-            int nx = g->particles[i].x_fp >> 4;
-            int ny = g->particles[i].y_fp >> 4;
-            if (ny > HUD_H && ny < SCREEN_H - 1 && fb_get(nx, ny) == COLOR_BLACK) {
-                fb_pixel(nx, ny, g->particles[i].color);
+            if (nf == 1) {
+                draw_sprite_4bpp(g->booms[i].x, g->booms[i].y, 12, 12, SPR_BOOM_1, 0);
+                r.boomx[i] = g->booms[i].x;
+                r.boomy[i] = g->booms[i].y;
+            } else if (nf == 2) {
+                draw_sprite_4bpp(g->booms[i].x, g->booms[i].y, 12, 12, SPR_BOOM_2, 0);
+                r.boomx[i] = g->booms[i].x;
+                r.boomy[i] = g->booms[i].y;
             }
-            r.partx[i] = nx;
-            r.party[i] = ny;
-            r.partcol[i] = g->particles[i].color;
-            r.partact[i] = 1;
-        } else {
-            r.partact[i] = 0;
+            r.boomframe[i] = nf;
         }
     }
 
@@ -1402,21 +1428,20 @@ static void game_draw(const game_t *g)
         }
     }
 
-    /* 11. Pesawat pemain (2 warna + api pendorong berkedip) */
+    /* 11. Pesawat pemain 4bpp (14x12) + animasi api pendorong */
     int px = g->player_x_fp >> 4;
     int pvis = (g->invuln_timer == 0) || ((g->invuln_timer & 4) != 0);
     int thr = (int)((frame_count() >> 1) & 1);
     if (px != r.px || pvis != r.pvisible || thr != r.thrust) {
         if (r.pvisible && r.px >= 0) {
-            fb_rect(r.px, PLAYER_Y, PLAYER_W, PLAYER_H + 3, COLOR_BLACK);
+            fb_rect(r.px, PLAYER_Y, PLAYER_W, PLAYER_H + 1, COLOR_BLACK);
         }
         if (pvis) {
-            uint8_t hull = (g->triple_timer > 0) ? COL_SKY : COLOR_WHITE;
-            fb_sprite(px, PLAYER_Y, spr_player_body, PLAYER_W, PLAYER_H, hull);
-            fb_sprite(px, PLAYER_Y, spr_player_cockpit, PLAYER_W, PLAYER_H, COLOR_CYAN);
-            /* Api pendorong di bawah pesawat */
-            fb_rect(px + 3, PLAYER_Y + PLAYER_H, 2, 1 + thr, thr ? COLOR_YELLOW : COLOR_ORANGE);
-            if (thr) fb_pixel(px + 3, PLAYER_Y + PLAYER_H + 2, COLOR_RED);
+            draw_sprite_4bpp(px, PLAYER_Y, PLAYER_W, PLAYER_H, SPR_PLAYER, 0);
+            if (thr) {
+                fb_pixel(px + 5, PLAYER_Y + PLAYER_H, PALETTE[7]);
+                fb_pixel(px + 7, PLAYER_Y + PLAYER_H, PALETTE[7]);
+            }
         }
         r.px = px;
         r.pvisible = pvis;
