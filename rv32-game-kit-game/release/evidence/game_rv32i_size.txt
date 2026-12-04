@@ -1,0 +1,2 @@
+   text	   data	    bss	    dec	    hex	filename
+   9864	      4	     64	   9932	   26cc	/tmp/opencode/game_ab_rv32i_final.elf
