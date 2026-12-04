@@ -1,0 +1,196 @@
+
+Discarded input sections
+
+ .text          0x00000000        0x0 /tmp/ccrdCuBu.o
+ .data          0x00000000        0x0 /tmp/ccrdCuBu.o
+ .bss           0x00000000        0x0 /tmp/ccrdCuBu.o
+ .text          0x00000000        0x0 /tmp/ccDHcwh0.o
+ .data          0x00000000        0x0 /tmp/ccDHcwh0.o
+ .bss           0x00000000        0x0 /tmp/ccDHcwh0.o
+ .text          0x00000000        0x0 /tmp/ccefIOvp.o
+ .data          0x00000000        0x0 /tmp/ccefIOvp.o
+ .bss           0x00000000        0x0 /tmp/ccefIOvp.o
+ .text.fb_pixel
+                0x00000000       0x34 /tmp/ccefIOvp.o
+ .text.fb_get   0x00000000       0x40 /tmp/ccefIOvp.o
+ .text.fb_frame
+                0x00000000       0xb4 /tmp/ccefIOvp.o
+ .text.fb_sprite
+                0x00000000       0xa0 /tmp/ccefIOvp.o
+ .text.fb_text_width
+                0x00000000       0x48 /tmp/ccefIOvp.o
+ .text.fb_number
+                0x00000000      0x104 /tmp/ccefIOvp.o
+ .text.key_down
+                0x00000000       0x24 /tmp/ccefIOvp.o
+ .text.key_pressed
+                0x00000000       0x3c /tmp/ccefIOvp.o
+ .text.score_show
+                0x00000000       0xbc /tmp/ccefIOvp.o
+ .text          0x00000000        0x0 /tmp/cctA3OB0.o
+ .data          0x00000000        0x0 /tmp/cctA3OB0.o
+ .bss           0x00000000        0x0 /tmp/cctA3OB0.o
+ .text.__umodsi3
+                0x00000000       0x3c /tmp/cctA3OB0.o
+ .text.memset   0x00000000       0x1c /tmp/cctA3OB0.o
+ .text.memcpy   0x00000000       0x24 /tmp/cctA3OB0.o
+ .text.memmove  0x00000000       0x4c /tmp/cctA3OB0.o
+ .text.memcmp   0x00000000       0x34 /tmp/cctA3OB0.o
+ .text          0x00000000        0x0 /tmp/ccxkRnwL.o
+ .data          0x00000000        0x0 /tmp/ccxkRnwL.o
+ .bss           0x00000000        0x0 /tmp/ccxkRnwL.o
+ .text.frame_count
+                0x00000000        0xc /tmp/ccxkRnwL.o
+ .text.rand16   0x00000000       0x3c /tmp/ccxkRnwL.o
+ .text.key_last_event
+                0x00000000        0xc /tmp/ccxkRnwL.o
+ .text.sw_read  0x00000000       0x14 /tmp/ccxkRnwL.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+RAM              0x00000000         0x00008000         xrw
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+LOAD /tmp/ccrdCuBu.o
+LOAD /tmp/ccDHcwh0.o
+LOAD /tmp/ccefIOvp.o
+LOAD /tmp/cctA3OB0.o
+LOAD /tmp/ccxkRnwL.o
+
+.text           0x00000000      0xe10
+ *(.text.start)
+ .text.start    0x00000000       0x34 /tmp/ccrdCuBu.o
+                0x00000000                _start
+ *(.text .text.*)
+ .text.add1     0x00000034        0x8 /tmp/ccDHcwh0.o
+ .text.dbl      0x0000003c        0x8 /tmp/ccDHcwh0.o
+ .text.check    0x00000044       0xb0 /tmp/ccDHcwh0.o
+ .text.fib      0x000000f4      0x45c /tmp/ccDHcwh0.o
+ .text.startup.main
+                0x00000550      0x2ec /tmp/ccDHcwh0.o
+                0x00000550                main
+ .text.fb_clear
+                0x0000083c       0x34 /tmp/ccefIOvp.o
+                0x0000083c                fb_clear
+ .text.fb_rect  0x00000870       0x84 /tmp/ccefIOvp.o
+                0x00000870                fb_rect
+ .text.fb_text_big
+                0x000008f4      0x208 /tmp/ccefIOvp.o
+                0x000008f4                fb_text_big
+ .text.fb_text  0x00000afc        0x8 /tmp/ccefIOvp.o
+                0x00000afc                fb_text
+ .text.fb_hex   0x00000b04       0x70 /tmp/ccefIOvp.o
+                0x00000b04                fb_hex
+ .text.hal_merge_buttons
+                0x00000b74       0x6c /tmp/ccefIOvp.o
+                0x00000b74                hal_merge_buttons
+ .text.__mulsi3
+                0x00000be0       0x30 /tmp/cctA3OB0.o
+                0x00000be0                __mulsi3
+ .text.__udivsi3
+                0x00000c10       0x4c /tmp/cctA3OB0.o
+                0x00000c10                __udivsi3
+ .text.__divsi3
+                0x00000c5c       0x78 /tmp/cctA3OB0.o
+                0x00000c5c                __divsi3
+ .text.__modsi3
+                0x00000cd4       0x6c /tmp/cctA3OB0.o
+                0x00000cd4                __modsi3
+ .text.hal_init
+                0x00000d40       0x50 /tmp/ccxkRnwL.o
+                0x00000d40                hal_init
+ .text.wait_vsync
+                0x00000d90       0x68 /tmp/ccxkRnwL.o
+                0x00000d90                wait_vsync
+ .text.seg7_hex
+                0x00000df8        0xc /tmp/ccxkRnwL.o
+                0x00000df8                seg7_hex
+ .text.led_set  0x00000e04        0xc /tmp/ccxkRnwL.o
+                0x00000e04                led_set
+
+.rodata         0x00000e10      0x12c
+ *(.rodata .rodata.* .srodata .srodata.*)
+ .rodata.check.str1.4
+                0x00000e10       0x9e /tmp/ccDHcwh0.o
+                                  0xa (size before relaxing)
+ .rodata.main.str1.4
+                0x00000eae        0x0 /tmp/ccDHcwh0.o
+                                 0x96 (size before relaxing)
+ *fill*         0x00000eae        0x2 
+ .srodata.map.0
+                0x00000eb0        0x5 /tmp/ccefIOvp.o
+ *fill*         0x00000eb5        0x3 
+ .rodata.font3x5
+                0x00000eb8       0x80 /tmp/ccefIOvp.o
+ .srodata.hal_fb
+                0x00000f38        0x4 /tmp/ccxkRnwL.o
+                0x00000f38                hal_fb
+
+.rela.dyn       0x00000f3c        0x0
+ .rela.text.start
+                0x00000f3c        0x0 /tmp/ccrdCuBu.o
+
+.data           0x00000f3c       0x14
+ *(.data .data.*)
+ .data.vi       0x00000f3c       0x10 /tmp/ccDHcwh0.o
+                0x0000174c                        __global_pointer$ = (. + 0x800)
+ *(.sdata .sdata.*)
+ .sdata.rng_state
+                0x00000f4c        0x4 /tmp/ccxkRnwL.o
+
+.bss            0x00000f50       0x58
+                0x00000f50                        __bss_start = .
+ *(.sbss .sbss.* .bss .bss.* COMMON)
+ .sbss.fails    0x00000f50        0x4 /tmp/ccDHcwh0.o
+ .sbss.line     0x00000f54        0x4 /tmp/ccDHcwh0.o
+ .sbss.vh       0x00000f58        0x8 /tmp/ccDHcwh0.o
+ .sbss.vb       0x00000f60        0x8 /tmp/ccDHcwh0.o
+ .bss.hal_keys_prev
+                0x00000f68       0x20 /tmp/ccefIOvp.o
+                0x00000f68                hal_keys_prev
+ .bss.hal_keys_now
+                0x00000f88       0x20 /tmp/ccefIOvp.o
+                0x00000f88                hal_keys_now
+                0x00000fa8                        . = ALIGN (0x4)
+                0x00000fa8                        __bss_end = .
+                0x00008000                        __stack_top = (ORIGIN (RAM) + LENGTH (RAM))
+                0x00001000                        __stack_size_min = 0x1000
+                0x00000001                        ASSERT (((__bss_end + __stack_size_min) <= __stack_top), Program terlalu besar: sisa untuk stack kurang dari 4 KB)
+OUTPUT(build/selftest.elf elf32-littleriscv)
+
+.riscv.attributes
+                0x00000000       0x1c
+ .riscv.attributes
+                0x00000000       0x1a /tmp/ccrdCuBu.o
+ .riscv.attributes
+                0x0000001a       0x1c /tmp/ccDHcwh0.o
+ .riscv.attributes
+                0x00000036       0x1c /tmp/ccefIOvp.o
+ .riscv.attributes
+                0x00000052       0x1c /tmp/cctA3OB0.o
+ .riscv.attributes
+                0x0000006e       0x1c /tmp/ccxkRnwL.o
+
+.comment        0x00000000       0x33
+ .comment       0x00000000       0x33 /tmp/ccDHcwh0.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/ccefIOvp.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/cctA3OB0.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/ccxkRnwL.o
+                                 0x34 (size before relaxing)
+
+.note.GNU-stack
+                0x00000000        0x0
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccDHcwh0.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccefIOvp.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/cctA3OB0.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccxkRnwL.o

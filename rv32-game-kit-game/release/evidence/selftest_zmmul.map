@@ -1,0 +1,195 @@
+
+Discarded input sections
+
+ .text          0x00000000        0x0 /tmp/cc1wUwPW.o
+ .data          0x00000000        0x0 /tmp/cc1wUwPW.o
+ .bss           0x00000000        0x0 /tmp/cc1wUwPW.o
+ .text          0x00000000        0x0 /tmp/ccvhQfVv.o
+ .data          0x00000000        0x0 /tmp/ccvhQfVv.o
+ .bss           0x00000000        0x0 /tmp/ccvhQfVv.o
+ .text          0x00000000        0x0 /tmp/cc0PlpSC.o
+ .data          0x00000000        0x0 /tmp/cc0PlpSC.o
+ .bss           0x00000000        0x0 /tmp/cc0PlpSC.o
+ .text.fb_pixel
+                0x00000000       0x34 /tmp/cc0PlpSC.o
+ .text.fb_get   0x00000000       0x40 /tmp/cc0PlpSC.o
+ .text.fb_frame
+                0x00000000       0xb4 /tmp/cc0PlpSC.o
+ .text.fb_sprite
+                0x00000000       0xa0 /tmp/cc0PlpSC.o
+ .text.fb_text_width
+                0x00000000       0x34 /tmp/cc0PlpSC.o
+ .text.fb_number
+                0x00000000       0x98 /tmp/cc0PlpSC.o
+ .text.key_down
+                0x00000000       0x24 /tmp/cc0PlpSC.o
+ .text.key_pressed
+                0x00000000       0x3c /tmp/cc0PlpSC.o
+ .text.score_show
+                0x00000000       0x90 /tmp/cc0PlpSC.o
+ .text          0x00000000        0x0 /tmp/ccizeETQ.o
+ .data          0x00000000        0x0 /tmp/ccizeETQ.o
+ .bss           0x00000000        0x0 /tmp/ccizeETQ.o
+ .text.__mulsi3
+                0x00000000       0x30 /tmp/ccizeETQ.o
+ .text.__umodsi3
+                0x00000000       0x3c /tmp/ccizeETQ.o
+ .text.memset   0x00000000       0x1c /tmp/ccizeETQ.o
+ .text.memcpy   0x00000000       0x24 /tmp/ccizeETQ.o
+ .text.memmove  0x00000000       0x4c /tmp/ccizeETQ.o
+ .text.memcmp   0x00000000       0x34 /tmp/ccizeETQ.o
+ .text          0x00000000        0x0 /tmp/ccksFHZh.o
+ .data          0x00000000        0x0 /tmp/ccksFHZh.o
+ .bss           0x00000000        0x0 /tmp/ccksFHZh.o
+ .text.frame_count
+                0x00000000        0xc /tmp/ccksFHZh.o
+ .text.rand16   0x00000000       0x3c /tmp/ccksFHZh.o
+ .text.key_last_event
+                0x00000000        0xc /tmp/ccksFHZh.o
+ .text.sw_read  0x00000000       0x14 /tmp/ccksFHZh.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+RAM              0x00000000         0x00008000         xrw
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+LOAD /tmp/cc1wUwPW.o
+LOAD /tmp/ccvhQfVv.o
+LOAD /tmp/cc0PlpSC.o
+LOAD /tmp/ccizeETQ.o
+LOAD /tmp/ccksFHZh.o
+
+.text           0x00000000      0xdc8
+ *(.text.start)
+ .text.start    0x00000000       0x34 /tmp/cc1wUwPW.o
+                0x00000000                _start
+ *(.text .text.*)
+ .text.add1     0x00000034        0x8 /tmp/ccvhQfVv.o
+ .text.dbl      0x0000003c        0x8 /tmp/ccvhQfVv.o
+ .text.check    0x00000044       0xb0 /tmp/ccvhQfVv.o
+ .text.fib      0x000000f4      0x45c /tmp/ccvhQfVv.o
+ .text.startup.main
+                0x00000550      0x2d4 /tmp/ccvhQfVv.o
+                0x00000550                main
+ .text.fb_clear
+                0x00000824       0x34 /tmp/cc0PlpSC.o
+                0x00000824                fb_clear
+ .text.fb_rect  0x00000858       0x84 /tmp/cc0PlpSC.o
+                0x00000858                fb_rect
+ .text.fb_text_big
+                0x000008dc      0x208 /tmp/cc0PlpSC.o
+                0x000008dc                fb_text_big
+ .text.fb_text  0x00000ae4        0x8 /tmp/cc0PlpSC.o
+                0x00000ae4                fb_text
+ .text.fb_hex   0x00000aec       0x70 /tmp/cc0PlpSC.o
+                0x00000aec                fb_hex
+ .text.hal_merge_buttons
+                0x00000b5c       0x6c /tmp/cc0PlpSC.o
+                0x00000b5c                hal_merge_buttons
+ .text.__udivsi3
+                0x00000bc8       0x4c /tmp/ccizeETQ.o
+                0x00000bc8                __udivsi3
+ .text.__divsi3
+                0x00000c14       0x78 /tmp/ccizeETQ.o
+                0x00000c14                __divsi3
+ .text.__modsi3
+                0x00000c8c       0x6c /tmp/ccizeETQ.o
+                0x00000c8c                __modsi3
+ .text.hal_init
+                0x00000cf8       0x50 /tmp/ccksFHZh.o
+                0x00000cf8                hal_init
+ .text.wait_vsync
+                0x00000d48       0x68 /tmp/ccksFHZh.o
+                0x00000d48                wait_vsync
+ .text.seg7_hex
+                0x00000db0        0xc /tmp/ccksFHZh.o
+                0x00000db0                seg7_hex
+ .text.led_set  0x00000dbc        0xc /tmp/ccksFHZh.o
+                0x00000dbc                led_set
+
+.rodata         0x00000dc8      0x12c
+ *(.rodata .rodata.* .srodata .srodata.*)
+ .rodata.check.str1.4
+                0x00000dc8       0x9e /tmp/ccvhQfVv.o
+                                  0xa (size before relaxing)
+ .rodata.main.str1.4
+                0x00000e66        0x0 /tmp/ccvhQfVv.o
+                                 0x96 (size before relaxing)
+ *fill*         0x00000e66        0x2 
+ .srodata.map.0
+                0x00000e68        0x5 /tmp/cc0PlpSC.o
+ *fill*         0x00000e6d        0x3 
+ .rodata.font3x5
+                0x00000e70       0x80 /tmp/cc0PlpSC.o
+ .srodata.hal_fb
+                0x00000ef0        0x4 /tmp/ccksFHZh.o
+                0x00000ef0                hal_fb
+
+.rela.dyn       0x00000ef4        0x0
+ .rela.text.start
+                0x00000ef4        0x0 /tmp/cc1wUwPW.o
+
+.data           0x00000ef4       0x14
+ *(.data .data.*)
+ .data.vi       0x00000ef4       0x10 /tmp/ccvhQfVv.o
+                0x00001704                        __global_pointer$ = (. + 0x800)
+ *(.sdata .sdata.*)
+ .sdata.rng_state
+                0x00000f04        0x4 /tmp/ccksFHZh.o
+
+.bss            0x00000f08       0x58
+                0x00000f08                        __bss_start = .
+ *(.sbss .sbss.* .bss .bss.* COMMON)
+ .sbss.fails    0x00000f08        0x4 /tmp/ccvhQfVv.o
+ .sbss.line     0x00000f0c        0x4 /tmp/ccvhQfVv.o
+ .sbss.vh       0x00000f10        0x8 /tmp/ccvhQfVv.o
+ .sbss.vb       0x00000f18        0x8 /tmp/ccvhQfVv.o
+ .bss.hal_keys_prev
+                0x00000f20       0x20 /tmp/cc0PlpSC.o
+                0x00000f20                hal_keys_prev
+ .bss.hal_keys_now
+                0x00000f40       0x20 /tmp/cc0PlpSC.o
+                0x00000f40                hal_keys_now
+                0x00000f60                        . = ALIGN (0x4)
+                0x00000f60                        __bss_end = .
+                0x00008000                        __stack_top = (ORIGIN (RAM) + LENGTH (RAM))
+                0x00001000                        __stack_size_min = 0x1000
+                0x00000001                        ASSERT (((__bss_end + __stack_size_min) <= __stack_top), Program terlalu besar: sisa untuk stack kurang dari 4 KB)
+OUTPUT(build/selftest.elf elf32-littleriscv)
+
+.riscv.attributes
+                0x00000000       0x25
+ .riscv.attributes
+                0x00000000       0x23 /tmp/cc1wUwPW.o
+ .riscv.attributes
+                0x00000023       0x25 /tmp/ccvhQfVv.o
+ .riscv.attributes
+                0x00000048       0x25 /tmp/cc0PlpSC.o
+ .riscv.attributes
+                0x0000006d       0x25 /tmp/ccizeETQ.o
+ .riscv.attributes
+                0x00000092       0x25 /tmp/ccksFHZh.o
+
+.comment        0x00000000       0x33
+ .comment       0x00000000       0x33 /tmp/ccvhQfVv.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/cc0PlpSC.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/ccizeETQ.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/ccksFHZh.o
+                                 0x34 (size before relaxing)
+
+.note.GNU-stack
+                0x00000000        0x0
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccvhQfVv.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/cc0PlpSC.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccizeETQ.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccksFHZh.o

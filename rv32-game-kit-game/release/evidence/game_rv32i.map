@@ -1,0 +1,214 @@
+
+Discarded input sections
+
+ .text          0x00000000        0x0 /tmp/ccqQHavl.o
+ .data          0x00000000        0x0 /tmp/ccqQHavl.o
+ .bss           0x00000000        0x0 /tmp/ccqQHavl.o
+ .text          0x00000000        0x0 /tmp/ccbhV8db.o
+ .data          0x00000000        0x0 /tmp/ccbhV8db.o
+ .bss           0x00000000        0x0 /tmp/ccbhV8db.o
+ .text          0x00000000        0x0 /tmp/ccNqbLwl.o
+ .data          0x00000000        0x0 /tmp/ccNqbLwl.o
+ .bss           0x00000000        0x0 /tmp/ccNqbLwl.o
+ .text.fb_get   0x00000000       0x40 /tmp/ccNqbLwl.o
+ .text.fb_hex   0x00000000       0x74 /tmp/ccNqbLwl.o
+ .text          0x00000000        0x0 /tmp/ccninqnK.o
+ .data          0x00000000        0x0 /tmp/ccninqnK.o
+ .bss           0x00000000        0x0 /tmp/ccninqnK.o
+ .text.memset   0x00000000       0x1c /tmp/ccninqnK.o
+ .text.memcpy   0x00000000       0x24 /tmp/ccninqnK.o
+ .text.memmove  0x00000000       0x4c /tmp/ccninqnK.o
+ .text.memcmp   0x00000000       0x34 /tmp/ccninqnK.o
+ .text          0x00000000        0x0 /tmp/ccBB7L3m.o
+ .data          0x00000000        0x0 /tmp/ccBB7L3m.o
+ .bss           0x00000000        0x0 /tmp/ccBB7L3m.o
+ .text.frame_count
+                0x00000000        0xc /tmp/ccBB7L3m.o
+ .text.key_last_event
+                0x00000000        0xc /tmp/ccBB7L3m.o
+ .text.sw_read  0x00000000       0x14 /tmp/ccBB7L3m.o
+ .text.led_set  0x00000000        0xc /tmp/ccBB7L3m.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+RAM              0x00000000         0x00008000         xrw
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+LOAD /tmp/ccqQHavl.o
+LOAD /tmp/ccbhV8db.o
+LOAD /tmp/ccNqbLwl.o
+LOAD /tmp/ccninqnK.o
+LOAD /tmp/ccBB7L3m.o
+
+.text           0x00000000     0x2450
+ *(.text.start)
+ .text.start    0x00000000       0x34 /tmp/ccqQHavl.o
+                0x00000000                _start
+ *(.text .text.*)
+ .text.wave_reset
+                0x00000034      0x144 /tmp/ccbhV8db.o
+ .text.shield_hit
+                0x00000178      0x160 /tmp/ccbhV8db.o
+ .text.startup.main
+                0x000002d8     0x17f4 /tmp/ccbhV8db.o
+                0x000002d8                main
+ .text.fb_clear
+                0x00001acc       0x34 /tmp/ccNqbLwl.o
+                0x00001acc                fb_clear
+ .text.fb_pixel
+                0x00001b00       0x34 /tmp/ccNqbLwl.o
+                0x00001b00                fb_pixel
+ .text.fb_rect  0x00001b34       0x84 /tmp/ccNqbLwl.o
+                0x00001b34                fb_rect
+ .text.fb_frame
+                0x00001bb8       0xa4 /tmp/ccNqbLwl.o
+                0x00001bb8                fb_frame
+ .text.fb_sprite
+                0x00001c5c       0xa0 /tmp/ccNqbLwl.o
+                0x00001c5c                fb_sprite
+ .text.fb_text_big
+                0x00001cfc      0x208 /tmp/ccNqbLwl.o
+                0x00001cfc                fb_text_big
+ .text.fb_text  0x00001f04        0x8 /tmp/ccNqbLwl.o
+                0x00001f04                fb_text
+ .text.fb_text_width
+                0x00001f0c       0x44 /tmp/ccNqbLwl.o
+                0x00001f0c                fb_text_width
+ .text.fb_number
+                0x00001f50       0xf8 /tmp/ccNqbLwl.o
+                0x00001f50                fb_number
+ .text.key_down
+                0x00002048       0x20 /tmp/ccNqbLwl.o
+                0x00002048                key_down
+ .text.key_pressed
+                0x00002068       0x38 /tmp/ccNqbLwl.o
+                0x00002068                key_pressed
+ .text.hal_merge_buttons
+                0x000020a0       0x6c /tmp/ccNqbLwl.o
+                0x000020a0                hal_merge_buttons
+ .text.score_show
+                0x0000210c       0xa8 /tmp/ccNqbLwl.o
+                0x0000210c                score_show
+ .text.__mulsi3
+                0x000021b4       0x30 /tmp/ccninqnK.o
+                0x000021b4                __mulsi3
+ .text.__udivsi3
+                0x000021e4       0x4c /tmp/ccninqnK.o
+                0x000021e4                __udivsi3
+ .text.__umodsi3
+                0x00002230       0x3c /tmp/ccninqnK.o
+                0x00002230                __umodsi3
+ .text.__divsi3
+                0x0000226c       0x78 /tmp/ccninqnK.o
+                0x0000226c                __divsi3
+ .text.__modsi3
+                0x000022e4       0x6c /tmp/ccninqnK.o
+                0x000022e4                __modsi3
+ .text.hal_init
+                0x00002350       0x50 /tmp/ccBB7L3m.o
+                0x00002350                hal_init
+ .text.wait_vsync
+                0x000023a0       0x68 /tmp/ccBB7L3m.o
+                0x000023a0                wait_vsync
+ .text.rand16   0x00002408       0x3c /tmp/ccBB7L3m.o
+                0x00002408                rand16
+ .text.seg7_hex
+                0x00002444        0xc /tmp/ccBB7L3m.o
+                0x00002444                seg7_hex
+
+.rodata         0x00002450      0x238
+ *(.rodata .rodata.* .srodata .srodata.*)
+ .rodata.main.str1.4
+                0x00002450      0x169 /tmp/ccbhV8db.o
+ *fill*         0x000025b9        0x3 
+ .rodata.CSWTCH.39
+                0x000025bc        0xc /tmp/ccbhV8db.o
+ .rodata.CSWTCH.14
+                0x000025c8        0xc /tmp/ccbhV8db.o
+ .srodata.SPR_E3
+                0x000025d4        0x6 /tmp/ccbhV8db.o
+ *fill*         0x000025da        0x2 
+ .srodata.SPR_E2
+                0x000025dc        0x6 /tmp/ccbhV8db.o
+ *fill*         0x000025e2        0x2 
+ .srodata.SPR_E1
+                0x000025e4        0x6 /tmp/ccbhV8db.o
+ *fill*         0x000025ea        0x2 
+ .srodata.SPR_E0
+                0x000025ec        0x6 /tmp/ccbhV8db.o
+ *fill*         0x000025f2        0x2 
+ .srodata.SPR_P
+                0x000025f4        0x5 /tmp/ccbhV8db.o
+ *fill*         0x000025f9        0x3 
+ .srodata.map.0
+                0x000025fc        0x5 /tmp/ccNqbLwl.o
+ *fill*         0x00002601        0x3 
+ .rodata.font3x5
+                0x00002604       0x80 /tmp/ccNqbLwl.o
+ .srodata.hal_fb
+                0x00002684        0x4 /tmp/ccBB7L3m.o
+                0x00002684                hal_fb
+
+.rela.dyn       0x00002688        0x0
+ .rela.text.start
+                0x00002688        0x0 /tmp/ccqQHavl.o
+
+.data           0x00002688        0x4
+ *(.data .data.*)
+                0x00002e88                        __global_pointer$ = (. + 0x800)
+ *(.sdata .sdata.*)
+ .sdata.rng_state
+                0x00002688        0x4 /tmp/ccBB7L3m.o
+
+.bss            0x0000268c       0x40
+                0x0000268c                        __bss_start = .
+ *(.sbss .sbss.* .bss .bss.* COMMON)
+ .bss.hal_keys_prev
+                0x0000268c       0x20 /tmp/ccNqbLwl.o
+                0x0000268c                hal_keys_prev
+ .bss.hal_keys_now
+                0x000026ac       0x20 /tmp/ccNqbLwl.o
+                0x000026ac                hal_keys_now
+                0x000026cc                        . = ALIGN (0x4)
+                0x000026cc                        __bss_end = .
+                0x00008000                        __stack_top = (ORIGIN (RAM) + LENGTH (RAM))
+                0x00001000                        __stack_size_min = 0x1000
+                0x00000001                        ASSERT (((__bss_end + __stack_size_min) <= __stack_top), Program terlalu besar: sisa untuk stack kurang dari 4 KB)
+OUTPUT(/tmp/opencode/game_ab_rv32i_final.elf elf32-littleriscv)
+
+.riscv.attributes
+                0x00000000       0x1c
+ .riscv.attributes
+                0x00000000       0x1a /tmp/ccqQHavl.o
+ .riscv.attributes
+                0x0000001a       0x1c /tmp/ccbhV8db.o
+ .riscv.attributes
+                0x00000036       0x1c /tmp/ccNqbLwl.o
+ .riscv.attributes
+                0x00000052       0x1c /tmp/ccninqnK.o
+ .riscv.attributes
+                0x0000006e       0x1c /tmp/ccBB7L3m.o
+
+.comment        0x00000000       0x33
+ .comment       0x00000000       0x33 /tmp/ccbhV8db.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/ccNqbLwl.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/ccninqnK.o
+                                 0x34 (size before relaxing)
+ .comment       0x00000033        0x0 /tmp/ccBB7L3m.o
+                                 0x34 (size before relaxing)
+
+.note.GNU-stack
+                0x00000000        0x0
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccbhV8db.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccNqbLwl.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccninqnK.o
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccBB7L3m.o
