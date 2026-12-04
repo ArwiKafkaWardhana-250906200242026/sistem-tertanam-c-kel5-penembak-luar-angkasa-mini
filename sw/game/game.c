@@ -29,6 +29,7 @@
  *   - 4 Power-Up jatuh ([T] Triple Shot, [R] Rapid Fire, [S] Shield Fix, [H] +1 Hati),
  *     sistem Combo (X2/X3), dan Komandan Berzirah (2 HP) di Gelombang 2 & 3.
  */
+ 
 
 #include "hal.h"
 
